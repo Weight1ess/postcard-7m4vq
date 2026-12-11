@@ -117,7 +117,12 @@
   .reply-actions { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
   .reply-actions button { min-width: 82px; justify-content: center; }
   .reply-actions .secondary { background: transparent; color: var(--red); }
-  .reply-actions .secondary:hover { background: #f2dfbe; }
+  .reply-actions .secondary:disabled { opacity: .46; cursor: default; }
+  .no-area { position: relative; width: 82px; height: 54px; }
+  .no-area button { position: absolute; inset: 0 auto auto 0; }
+  @media (hover: hover) and (pointer: fine) {
+    .no-area { width: 160px; height: 120px; }
+  }
   .reply-panel { padding: 18px 0; }
   .reply-panel h2 { margin-top: 0; }
   .invitation { font: clamp(17px, 4vw, 21px)/1.4 var(--serif); margin: 0; }
@@ -192,7 +197,7 @@
         <h2 id="reply-title" tabindex="-1">Приедешь ко мне?</h2>
         <div class="reply-actions">
           <button class="primary" type="button" data-yes>Да</button>
-          <button class="primary secondary" type="button" id="maybe">Нет</button>
+          <div class="no-area"><button class="primary secondary" type="button" id="maybe">Нет</button></div>
         </div>
       </div>
       <div class="reply-panel" id="reply-result" hidden>
@@ -239,10 +244,10 @@
     document.getElementById('reply-title').focus();
   });
 
-  function changeToYes() {
-    maybe.textContent = 'Да';
-    maybe.classList.remove('secondary');
-  }
+  const mouseAvailable = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const syncNoButton = () => { maybe.disabled = !mouseAvailable.matches; };
+  syncNoButton();
+  mouseAvailable.addEventListener('change', syncNoButton);
 
   function acceptInvitation() {
     replyPanel.hidden = true;
@@ -251,15 +256,14 @@
     document.getElementById('result-title').focus();
   }
 
+  const escapePositions = [[0, 0], [1, 1], [1, 0], [0, 1]];
+  let escapePosition = 0;
   maybe.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse') changeToYes();
-  });
-  maybe.addEventListener('click', () => {
-    if (maybe.classList.contains('secondary')) {
-      changeToYes();
-      return;
-    }
-    acceptInvitation();
+    if (event.pointerType !== 'mouse' || !mouseAvailable.matches) return;
+    escapePosition = (escapePosition + 1) % escapePositions.length;
+    const [x, y] = escapePositions[escapePosition];
+    const area = maybe.parentElement;
+    maybe.style.transform = `translate(${x * (area.clientWidth - maybe.offsetWidth)}px, ${y * (area.clientHeight - maybe.offsetHeight)}px)`;
   });
   document.querySelector('[data-yes]').addEventListener('click', acceptInvitation);
 
@@ -267,8 +271,8 @@
     invitation.hidden = false;
     replyPanel.hidden = true;
     replyResult.hidden = true;
-    maybe.textContent = 'Нет';
-    maybe.classList.add('secondary');
+    escapePosition = 0;
+    maybe.style.transform = '';
     letter.setAttribute('aria-labelledby', 'letter-title');
   });
 
